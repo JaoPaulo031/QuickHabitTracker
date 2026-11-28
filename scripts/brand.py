@@ -1,4 +1,4 @@
-import json, struct, zlib
+import json, struct, zlib, os
 from pathlib import Path
 # Monochrome opaque 1024px icon, simple geometric L mark.
 def png(path):
@@ -16,10 +16,20 @@ def png(path):
 p=Path('app.json')
 a=json.loads(p.read_text())
 e=a['expo']
-e.update(name='Legendary OS',version='1.1.0',description='Hábitos e evolução pessoal.',userInterfaceStyle='light')
+e.update(name='Legendary OS',version='1.2.0',description='Hábitos e evolução pessoal.',userInterfaceStyle='light')
 e['ios']['bundleIdentifier']='com.legendarylife.quickhabittracker'
-e['ios']['buildNumber']='2'
+e['ios']['buildNumber']='3'
 e.get('extra',{}).pop('eas',None)
+project=os.environ.get('EXPO_PROJECT_ID','').strip()
+e['runtimeVersion']='legendary-ios-1.2-native'
+e['updates']={'enabled':False}
+if project:
+    import uuid
+    uuid.UUID(project)
+    e.setdefault('extra',{})['eas']={'projectId':project}
+    owner=os.environ.get('EXPO_OWNER','').strip()
+    if owner: e['owner']=owner
+    e['updates']={'enabled':True,'url':'https://u.expo.dev/'+project,'checkAutomatically':'ON_LOAD','fallbackToCacheTimeout':0,'requestHeaders':{'expo-channel-name':'production'}}
 e['icon']='./assets/images/legendary-icon.png'
 png(e['icon'])
 for plugin in e.get('plugins',[]):

@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 60
     env:
       CI: '1'
+      EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
+      EXPO_OWNER: ${{ vars.EXPO_OWNER }}
     defaults:
       run:
         working-directory: source
@@ -42,10 +44,18 @@ jobs:
           python3 ../customization/scripts/brand.py
       - name: Instalar dependencias
         run: npm install --no-audit --no-fund
+      - name: Instalar modulos nativos SDK 53
+        run: |
+          npx expo install expo-sqlite expo-updates expo-file-system expo-document-picker expo-sharing expo-crypto
+          npm install --save-exact @noble/ciphers@1.3.0 @noble/hashes@1.8.0
       - name: Verificar estatisticas
         run: |
           npx tsc utils/legendaryStats.ts --target es2020 --module commonjs --outDir /tmp/legendary-test --skipLibCheck
           node -e 'const assert=require("node:assert/strict");const s=require("/tmp/legendary-test/legendaryStats.js");const h={id:"1",title:"Teste",category:"Saúde",startDate:"2026-11-26",completedDates:["2026-11-26","2026-11-28","2026-11-28"]};assert.deepEqual(s.periodStats([h],"2026-11-28",7),{done:2,possible:3,rate:67});assert.equal(s.periodStats([],"2026-11-28",7).rate,null);assert.deepEqual(s.daysBack("2026-03-01",2),["2026-02-28","2026-03-01"]);'
+      - name: Testar modelo e criptografia
+        run: |
+          npx tsc services/model.ts services/backupCrypto.ts --target es2020 --module commonjs --outDir .legendary-test --skipLibCheck
+          node ../customization/tests/model.cjs "$PWD/.legendary-test"
       - name: Gerar projeto iOS
         run: npx expo prebuild --platform ios --no-install
       - name: Instalar CocoaPods
@@ -69,10 +79,10 @@ jobs:
           test -n "$APP"
           cp -R "$APP" build/Payload/
           cd build
-          zip -qry LegendaryOS-1.1-unsigned.ipa Payload
+          zip -qry LegendaryOS-1.2-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: LegendaryOS-1.1-IPA
-          path: source/build/LegendaryOS-1.1-unsigned.ipa
+          name: LegendaryOS-1.2-IPA
+          path: source/build/LegendaryOS-1.2-unsigned.ipa
           if-no-files-found: error
           retention-days: 7

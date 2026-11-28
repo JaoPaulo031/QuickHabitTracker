@@ -1,0 +1,49 @@
+name: Publicar atualização OTA (iOS)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
+      EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_NO_VCS: '1'
+      CI: '1'
+    steps:
+      - name: Verificar configuração
+        run: |
+          test -n "$EXPO_PROJECT_ID" && test -n "$EXPO_TOKEN" || { echo "Configure EXPO_PROJECT_ID e EXPO_TOKEN."; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          path: customization
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: martinwinther/QuickHabitTracker
+          ref: ee7aa608a07ed24fc0540cd9c5e89bd55ad57a38
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Preparar código e dependências
+        working-directory: source
+        run: |
+          cp -R ../customization/overlay/. .
+          rm -f 'app/(tabs)/settings.tsx'
+          python3 ../customization/scripts/brand.py
+          npm install --no-audit --no-fund
+          npx expo install expo-sqlite expo-updates expo-file-system expo-document-picker expo-sharing expo-crypto
+          npm install --save-exact @noble/ciphers@1.3.0 @noble/hashes@1.8.0
+      - name: Testar antes de publicar
+        working-directory: source
+        run: |
+          npx tsc services/model.ts services/backupCrypto.ts --target es2020 --module commonjs --outDir .legendary-test --skipLibCheck
+          node ../customization/tests/model.cjs "$PWD/.legendary-test"
+      - name: Publicar somente para runtime compatível
+        working-directory: source
+        run: npx --yes eas-cli@latest update --channel production --platform ios --environment production --message "Legendary OS iOS" --non-interactive

@@ -1,0 +1,27 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {Alert,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
+import * as Crypto from 'expo-crypto';
+import {listTasks,saveTask,deleteTask} from '../../services/database';
+import {matchesTask,validDay,type Task} from '../../services/model';
+import {dayKey} from '../../utils/legendaryStats';
+const names={inbox:'Inbox',today:'Hoje',week:'7 dias',all:'Todas',done:'Feitas'} as const;
+export function TaskPanel({today}:{today:string}){
+ const [tasks,setTasks]=useState<Task[]>([]),[filter,setFilter]=useState<keyof typeof names>('today'),[title,setTitle]=useState(''),[due,setDue]=useState(today),[priority,setPriority]=useState<0|1|2>(0),[edit,setEdit]=useState<Task|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
+ const lock=useRef(false);
+ async function load(){try{setTasks(await listTasks());setError('');}catch{setError('Falha ao carregar tarefas.');}finally{setLoading(false);}}
+ useEffect(()=>{void load()},[]);
+ async function action(fn:()=>Promise<unknown>){if(lock.current)return;lock.current=true;setBusy(true);try{await fn();await load();}catch{Alert.alert('Não foi possível salvar','Tente novamente.');}finally{lock.current=false;setBusy(false);}}
+ function clear(){setEdit(null);setTitle('');setDue(today);setPriority(0);}
+ function start(t:Task){setEdit(t);setTitle(t.title);setDue(t.due??'');setPriority(t.priority);}
+ function add(){if(!title.trim())return;if(due&&!validDay(due)){Alert.alert('Data inválida','Use AAAA-MM-DD ou deixe em branco para Inbox.');return;}void action(async()=>{await saveTask({id:edit?.id??Crypto.randomUUID(),title:title.trim(),due:due||null,priority,completedAt:edit?.completedAt??null,createdAt:edit?.createdAt??new Date().toISOString()});setFilter(edit?.completedAt?'done':due?(due<=today?'today':'all'):'inbox');clear();});}
+ const end=new Date(today+'T12:00:00');end.setDate(end.getDate()+6);const visible=tasks.filter(t=>matchesTask(t,filter,today,dayKey(end)));
+ return <View style={s.wrap}><Text style={s.eyebrow}>PRODUTIVIDADE</Text><Text style={s.heading}>Tarefas.</Text><Text style={s.muted}>{tasks.filter(t=>!t.completedAt&&t.due!==null&&t.due<=today).length} pendentes até hoje</Text>
+ <View style={s.row}>{Object.entries(names).map(([k,v])=><Pressable key={k} style={[s.chip,k===filter&&s.active]} onPress={()=>setFilter(k as keyof typeof names)}><Text style={k===filter?s.white:s.text}>{v}</Text></Pressable>)}</View>
+ <Text style={s.section}>{edit?'Editar tarefa':'Captura rápida'}</Text><TextInput style={s.input} value={title} onChangeText={setTitle} placeholder="O que precisa fazer?" maxLength={200} placeholderTextColor="#888"/>
+ <TextInput style={s.input} value={due} onChangeText={setDue} placeholder="AAAA-MM-DD (opcional)" maxLength={10} placeholderTextColor="#888"/>
+ <View style={s.row}>{(['Normal','Média','Alta'] as const).map((p,i)=><Pressable key={p} style={[s.chip,i===priority&&s.active]} onPress={()=>setPriority(i as 0|1|2)}><Text style={i===priority?s.white:s.text}>{p}</Text></Pressable>)}</View>
+ <Pressable disabled={busy||!title.trim()} onPress={add} style={[s.button,(busy||!title.trim())&&{opacity:.45}]}><Text style={s.white}>{edit?'Salvar alterações':'Adicionar tarefa'}</Text></Pressable>{edit&&<Pressable onPress={clear}><Text style={s.text}>Cancelar edição</Text></Pressable>}
+ {loading?<Text style={s.muted}>Carregando…</Text>:error?<Pressable onPress={load}><Text style={s.muted}>{error} Tentar novamente.</Text></Pressable>:visible.length===0?<Text style={s.muted}>Nenhuma tarefa nesta lista.</Text>:visible.map(t=><View key={t.id} style={s.item}><Pressable disabled={busy} accessibilityRole="checkbox" accessibilityState={{checked:!!t.completedAt}} accessibilityLabel={t.title} style={[s.check,t.completedAt&&s.active]} onPress={()=>void action(()=>saveTask({...t,completedAt:t.completedAt?null:new Date().toISOString()}))}><Text style={s.white}>{t.completedAt?'✓':''}</Text></Pressable><Pressable onPress={()=>start(t)} style={{flex:1}}><Text style={s.text}>{t.title}</Text><Text style={s.muted}>{t.due?t.due.split('-').reverse().join('/'):'Sem data'} · {['Normal','Média','Alta'][t.priority]}{t.due&&t.due<today&&!t.completedAt?' · Atrasada':''}</Text></Pressable><Pressable disabled={busy} accessibilityLabel={'Excluir '+t.title} onPress={()=>Alert.alert('Excluir tarefa?',t.title,[{text:'Cancelar',style:'cancel'},{text:'Excluir',style:'destructive',onPress:()=>void action(()=>deleteTask(t.id))}])}><Text style={s.muted}>Excluir</Text></Pressable></View>)}
+ </View>
+}
+const s=StyleSheet.create({wrap:{gap:14},row:{flexDirection:'row',flexWrap:'wrap',gap:6},eyebrow:{fontSize:11,color:'#666',letterSpacing:1,fontWeight:'600'},heading:{fontSize:44,fontWeight:'700',letterSpacing:-2,color:'#111'},section:{fontSize:18,fontWeight:'700',color:'#111'},muted:{fontSize:13,color:'#666',lineHeight:19},text:{fontSize:15,color:'#111'},white:{fontSize:14,color:'#fff',fontWeight:'600'},chip:{padding:10,borderWidth:1,borderColor:'#DDD',borderRadius:8},active:{backgroundColor:'#111',borderColor:'#111'},input:{borderWidth:1,borderColor:'#DDD',borderRadius:8,padding:12,fontSize:16,color:'#111'},button:{backgroundColor:'#111',padding:14,borderRadius:8,alignItems:'center'},item:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:12,borderBottomWidth:1,borderColor:'#eee'},check:{width:28,height:28,borderWidth:1,borderColor:'#111',borderRadius:5,alignItems:'center',justifyContent:'center'}});
