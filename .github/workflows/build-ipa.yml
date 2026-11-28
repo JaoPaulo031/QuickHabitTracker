@@ -28,7 +28,7 @@ jobs:
         run: |
           node -e 'const fs=require("fs");const a=require("./app.json");a.expo.ios={...a.expo.ios,bundleIdentifier:"com.legendarylife.quickhabittracker"};fs.writeFileSync("app.json",JSON.stringify(a,null,2))'
       - name: Instalar dependencias
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Gerar projeto iOS
         run: npx expo prebuild --platform ios --no-install
       - name: Instalar CocoaPods
