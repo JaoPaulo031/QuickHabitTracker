@@ -44,6 +44,11 @@ jobs:
         run: |
           npx tsc services/model.ts services/backupCrypto.ts --target es2020 --module commonjs --outDir .legendary-test --skipLibCheck
           node ../customization/tests/model.cjs "$PWD/.legendary-test"
+      - name: Testar importador dos Atalhos
+        working-directory: source
+        run: |
+          npx tsc services/healthImport.ts --target es2020 --module commonjs --outDir .import-test --skipLibCheck
+          node ../customization/tests/health-import.cjs "$PWD/.import-test"
       - name: Publicar somente para runtime compatível
         working-directory: source
         run: npx --yes eas-cli@latest update --channel production --platform ios --environment production --message "Legendary OS iOS" --non-interactive

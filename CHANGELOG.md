@@ -1,4 +1,9 @@
 # Changelog
+## 1.4.0
+- Importação de métricas por Atalhos (texto versionado, arquivos ou colagem), leitura opcional ao abrir.
+- Migração SQLite v2, backup v2 com métricas importadas e compatibilidade de leitura com backups v1.
+- Sem garantia de acesso à pasta do convidado no FlekDeck; automação depende de teste físico.
+- Testes de formato, unidades e deduplicação configurados.
 ## 1.3.0 experimental
 - Painel Saúde em destaque, leitura HealthKit sob autorização, métricas reais sem índices simulados.
 - Testes de união de intervalos de sono e conversão de VFC.

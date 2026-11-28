@@ -16,12 +16,13 @@ def png(path):
 p=Path('app.json')
 a=json.loads(p.read_text())
 e=a['expo']
-e.update(name='Legendary OS',version='1.3.0',description='Hábitos e evolução pessoal.',userInterfaceStyle='light')
+e.update(name='Legendary OS',version='1.4.0',description='Hábitos e evolução pessoal.',userInterfaceStyle='light')
 e['ios']['bundleIdentifier']='com.legendarylife.quickhabittracker'
-e['ios']['buildNumber']='4'
+e['ios']['buildNumber']='5'
+e['ios'].setdefault('infoPlist',{}).update(UIFileSharingEnabled=True,LSSupportsOpeningDocumentsInPlace=True)
 e.get('extra',{}).pop('eas',None)
 project=os.environ.get('EXPO_PROJECT_ID','').strip()
-e['runtimeVersion']='legendary-ios-1.3-health-native'
+e['runtimeVersion']='legendary-ios-1.4-files-native'
 e['updates']={'enabled':False}
 if project:
     import uuid

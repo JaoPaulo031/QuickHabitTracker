@@ -1,0 +1,33 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {Alert,AppState,Pressable,StyleSheet,Switch,Text,TextInput,View} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as FS from 'expo-file-system';
+import * as Picker from 'expo-document-picker';
+import {parseHealthFile,definitions,type HealthRow} from '../../services/healthImport';
+import {importHealth,recentHealth,clearImportedHealth} from '../../services/database';
+const AUTO='@LegendaryOS:autoHealthFile';
+const fileName='legendary-health.txt';
+export function ShortcutHealthPanel(){
+ const [rows,setRows]=useState<HealthRow[]>([]),[status,setStatus]=useState(''),[busy,setBusy]=useState(false),[auto,setAuto]=useState(false),[paste,setPaste]=useState(false),[input,setInput]=useState('');
+ const lock=useRef(false),enabled=useRef(false),last=useRef('');
+ async function load(){setRows(await recentHealth());}
+ async function run(fn:()=>Promise<void>,quiet=false){if(lock.current)return;lock.current=true;setBusy(true);try{await fn();}catch(e){const m=e instanceof Error?e.message:'Operação indisponível.';setStatus(m);if(!quiet)Alert.alert('Importação não concluída',m);}finally{lock.current=false;setBusy(false);}}
+ async function ingest(text:string){const parsed=parseHealthFile(text);await importHealth(parsed);last.current=text;await load();setStatus(parsed.length+' amostras processadas. Reimportações atualizam a mesma métrica e horário.');}
+ async function read(uri:string){const info=await FS.getInfoAsync(uri);if(!info.exists||info.isDirectory||info.size>4000000)throw Error('Arquivo não encontrado ou maior que 4 MB.');return FS.readAsStringAsync(uri);}
+ async function check(quiet=false){await run(async()=>{if(!FS.documentDirectory)throw Error('Pasta local indisponível.');const uri=FS.documentDirectory+fileName;const info=await FS.getInfoAsync(uri);if(!info.exists){setStatus('Arquivo automático ainda não localizado. Use Importar arquivo se a pasta não aparecer no app Arquivos.');return;}const text=await read(uri);if(text!==last.current)await ingest(text);else setStatus('Arquivo já processado.');},quiet);}
+ useEffect(()=>{let active=true;void (async()=>{try{await load();const value=await AsyncStorage.getItem(AUTO);if(!active)return;enabled.current=value==='1';setAuto(enabled.current);if(enabled.current)await check(true);}catch{if(active)setStatus('Não foi possível carregar as métricas importadas.');}})();const sub=AppState.addEventListener('change',s=>{if(s==='active'&&enabled.current)void check(true);});return()=>{active=false;sub.remove()};},[]);
+ async function setAutomatic(v:boolean){await run(async()=>{await AsyncStorage.setItem(AUTO,v?'1':'0');enabled.current=v;setAuto(v);setStatus(v?'Leitura automática ativada para a pasta local acessível ao aplicativo.':'Leitura automática desativada.');});if(v&&enabled.current)await check(true);}
+ async function pick(){await run(async()=>{const result=await Picker.getDocumentAsync({copyToCacheDirectory:true,multiple:false,type:'*/*'});if(result.canceled)return;const uri=result.assets[0].uri;try{await ingest(await read(uri));}finally{if(FS.cacheDirectory&&uri.startsWith(FS.cacheDirectory))await FS.deleteAsync(uri,{idempotent:true}).catch(()=>{});}});}
+ function erase(){Alert.alert('Apagar métricas importadas?','Isso não altera o Apple Saúde. Exclua também o arquivo de origem ou desative a leitura automática para não reimportar.',[{text:'Cancelar',style:'cancel'},{text:'Apagar',style:'destructive',onPress:()=>void run(async()=>{await AsyncStorage.setItem(AUTO,'0');enabled.current=false;setAuto(false);await clearImportedHealth();last.current='';await load();setStatus('Métricas importadas excluídas.');})}]);}
+ const button=(label:string,fn:()=>void)=><Pressable disabled={busy} onPress={fn} style={[s.button,busy&&{opacity:.45}]}><Text style={s.buttonText}>{label}</Text></Pressable>;
+ return <View style={s.root}><Text style={s.title}>Sincronização por Atalhos</Text><Text style={s.sub}>Sem acesso direto ao HealthKit. Os Atalhos coletam métricas com sua autorização e salvam um arquivo local.</Text>
+ <View style={s.switchRow}><View style={{flex:1}}><Text style={s.label}>Importar ao abrir</Text><Text style={s.sub}>Se {fileName} estiver na pasta Documentos deste app.</Text></View><Switch value={auto} disabled={busy} onValueChange={v=>void setAutomatic(v)}/></View>
+ {button('Buscar arquivo local',()=>void check())}{button('Importar arquivo dos Atalhos',()=>void pick())}
+ <Pressable onPress={()=>setPaste(v=>!v)}><Text style={s.link}>{paste?'Ocultar opção de colar':'Alternativa: colar texto do Atalho'}</Text></Pressable>
+ {paste&&<><TextInput multiline autoCorrect={false} autoCapitalize="none" value={input} onChangeText={setInput} style={s.input} placeholder="LEGENDARY_HEALTH_V1" placeholderTextColor="#aaa"/>{button('Importar texto',()=>void run(async()=>{await ingest(input);setInput('');setPaste(false);} ))}</>}
+ {!!status&&<Text accessibilityLiveRegion="polite" style={s.sub}>{status}</Text>}
+ <Text style={s.title}>Últimas métricas importadas</Text>{rows.length===0?<Text style={s.sub}>Nenhum dado importado.</Text>:rows.map(r=><View key={r.metric} style={s.item}><View style={{flex:1}}><Text style={s.label}>{definitions[r.metric].label}</Text><Text style={s.sub}>{new Date(r.at).toLocaleString('pt-BR')}</Text></View><Text style={s.value}>{r.value.toLocaleString('pt-BR',{maximumFractionDigits:2})} {r.unit}</Text></View>)}
+ {rows.length>0&&<Pressable disabled={busy} onPress={erase}><Text style={s.link}>Apagar métricas importadas</Text></Pressable>}
+ <Text style={s.sub}>Leituras locais, sem servidor. Arquivo de origem em texto claro: use uma pasta privada no iPhone. O FlekDeck pode não expor a pasta Documentos do app; nesse caso use a seleção de arquivo ou texto. As amostras são identificadas pela métrica e data, não são médias diárias nem diagnósticos.</Text></View>;
+}
+const s=StyleSheet.create({root:{backgroundColor:'#20232A',borderRadius:15,padding:14,gap:12},title:{fontSize:18,fontWeight:'700',color:'#fff'},sub:{fontSize:13,color:'#C2C5CC',lineHeight:19},label:{fontSize:15,color:'#fff',fontWeight:'600'},switchRow:{flexDirection:'row',alignItems:'center',gap:10},button:{padding:13,borderRadius:9,backgroundColor:'#fff',alignItems:'center'},buttonText:{color:'#111',fontSize:14,fontWeight:'700'},link:{color:'#D7D9E0',textDecorationLine:'underline',fontSize:14,paddingVertical:5},input:{borderColor:'#666',borderWidth:1,borderRadius:8,color:'#fff',minHeight:110,padding:10},item:{flexDirection:'row',alignItems:'center',gap:8,borderBottomWidth:1,borderColor:'#383B43',paddingVertical:10},value:{color:'#fff',fontSize:16,fontWeight:'600'}});

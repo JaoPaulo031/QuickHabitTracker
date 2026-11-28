@@ -1,5 +1,6 @@
 import React,{useRef,useState} from 'react';
 import {Alert,Pressable,StyleSheet,Text,View,Platform} from 'react-native';
+import { ShortcutHealthPanel } from './ShortcutHealthPanel';
 import AppleHealthKit from 'react-native-health';
 import {latest,sleepMinutes} from '../../services/healthMath';
 const hk=AppleHealthKit as any;
@@ -29,6 +30,8 @@ export function HealthPanel(){
  const sleep=reading?.sleep;const sl=sleep==null?'—':Math.floor(sleep/60)+'h '+String(sleep%60).padStart(2,'0')+'min';
  const cards=reading?.metrics??metrics.map(m=>({label:m.label,unit:m.unit,value:'—',date:undefined}));
  return <View style={s.root}><Text style={s.kicker}>APPLE SAÚDE / LEITURA LOCAL</Text><Text style={s.heading}>Performance.</Text><Text style={s.sub}>Seu corpo, em dados reais.</Text>
+ <ShortcutHealthPanel/>
+ <Text style={s.section}>HealthKit direto (opcional)</Text>
  <Pressable disabled={busy} onPress={()=>void sync()} style={[s.button,busy&&{opacity:.5}]}><Text style={s.buttonText}>{busy?'Consultando…':reading?'Atualizar dados':'Conectar ao Apple Saúde'}</Text></Pressable>
  {!!error&&<View style={s.card}><Text style={s.value}>Conexão indisponível</Text><Text style={s.sub}>{error}</Text></View>}
  {reading&&<Text style={s.sub}>Consulta: {new Date(reading.at).toLocaleString('pt-BR')}{reading.errors?' · Algumas consultas indisponíveis':''}</Text>}
@@ -36,6 +39,6 @@ export function HealthPanel(){
  <View style={s.card}><Text style={s.kicker}>ATIVIDADE · HOJE</Text><Text style={s.hero}>{reading?.steps==null?'—':reading.steps.toLocaleString('pt-BR')}</Text><Text style={s.sub}>Passos registrados no Apple Saúde</Text></View>
  <Text style={s.section}>Monitor de saúde</Text><View style={s.grid}>{cards.map(m=><View key={m.label} style={s.metric}><Text style={s.sub}>{m.label}</Text><Text style={s.value}>{m.value}</Text><Text style={s.sub}>{m.unit}</Text>{m.date&&<Text style={s.date}>{new Date(m.date).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</Text>}</View>)}</View>
  <View style={s.card}><Text style={s.section}>Recuperação e esforço</Text><Text style={s.sub}>Sem pontuação nesta versão. Vamos validar as leituras e o histórico antes de calcular estimativas.</Text></View>
- <Text style={s.sub}>Somente leitura. Nenhum dado de saúde é enviado para servidores. Traço indica ausência de dados, permissão não disponível ou consulta sem resultado. Os valores não são diagnósticos.</Text></View>;
+ <Text style={s.sub}>Consulta direta somente leitura. Nenhum dado de saúde é enviado pelo aplicativo para servidores. Traço indica ausência de dados, permissão não disponível ou consulta sem resultado. Os valores não são diagnósticos.</Text></View>;
 }
 const s=StyleSheet.create({root:{backgroundColor:'#101114',padding:18,borderRadius:18,gap:14},kicker:{fontSize:10,color:'#A0A3AC',letterSpacing:1,fontWeight:'700'},heading:{fontSize:34,fontWeight:'800',color:'#fff',letterSpacing:-1},sub:{fontSize:13,color:'#C2C5CC',lineHeight:19},button:{backgroundColor:'#fff',borderRadius:10,padding:14,alignItems:'center'},buttonText:{fontSize:15,fontWeight:'700',color:'#111'},card:{backgroundColor:'#20232A',borderRadius:15,padding:16,gap:7},hero:{fontSize:34,color:'#fff',fontWeight:'700',fontVariant:['tabular-nums']},section:{fontSize:19,color:'#fff',fontWeight:'700'},grid:{flexDirection:'row',flexWrap:'wrap',gap:10},metric:{width:'48%',flexGrow:1,backgroundColor:'#20232A',padding:12,borderRadius:13,gap:4},value:{fontSize:24,color:'#fff',fontWeight:'700'},date:{fontSize:11,color:'#A0A3AC'}});
