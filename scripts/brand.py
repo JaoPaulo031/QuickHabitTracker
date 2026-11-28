@@ -16,12 +16,12 @@ def png(path):
 p=Path('app.json')
 a=json.loads(p.read_text())
 e=a['expo']
-e.update(name='Legendary OS',version='1.2.0',description='Hábitos e evolução pessoal.',userInterfaceStyle='light')
+e.update(name='Legendary OS',version='1.3.0',description='Hábitos e evolução pessoal.',userInterfaceStyle='light')
 e['ios']['bundleIdentifier']='com.legendarylife.quickhabittracker'
-e['ios']['buildNumber']='3'
+e['ios']['buildNumber']='4'
 e.get('extra',{}).pop('eas',None)
 project=os.environ.get('EXPO_PROJECT_ID','').strip()
-e['runtimeVersion']='legendary-ios-1.2-native'
+e['runtimeVersion']='legendary-ios-1.3-health-native'
 e['updates']={'enabled':False}
 if project:
     import uuid
@@ -35,4 +35,5 @@ png(e['icon'])
 for plugin in e.get('plugins',[]):
     if isinstance(plugin,list) and plugin[0]=='expo-splash-screen':
         plugin[1].update(image=e['icon'],imageWidth=96,backgroundColor='#111111')
+e.setdefault('plugins',[]).append(['react-native-health',{'healthSharePermission':'O Legendary OS lê suas métricas de saúde para mostrar sua evolução pessoal no dispositivo.','healthUpdatePermission':'O Legendary OS não solicita gravação de dados nesta versão.'}])
 p.write_text(json.dumps(a,indent=2))

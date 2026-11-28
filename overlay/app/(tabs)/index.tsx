@@ -3,6 +3,7 @@ import { Alert, AppState, Modal, Pressable, ScrollView, StatusBar, StyleSheet, T
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { listHabits, replaceHabits } from '../../services/database';
 import { TaskPanel } from '../../components/legendary/TaskPanel';
+import { HealthPanel } from '../../components/legendary/HealthPanel';
 import { DataPanel } from '../../components/legendary/DataPanel';
 import { dayKey, daysBack, periodStats, type Habit } from '../../utils/legendaryStats';
 
@@ -14,7 +15,7 @@ export default function HomeScreen() {
   const [ready,setReady] = useState(false);
   const [error,setError] = useState('');
   const [today,setToday] = useState(dayKey(new Date()));
-  const [page,setPage] = useState<'today'|'tasks'|'stats'|'data'>('today');
+  const [page,setPage] = useState<'health'|'today'|'tasks'|'stats'|'data'>('health');
   const [period,setPeriod] = useState<7|30>(7);
   const [editing,setEditing] = useState<string|null>(null);
   const [modal,setModal] = useState(false);
@@ -54,11 +55,11 @@ export default function HomeScreen() {
   const stats=periodStats(habits,today,period);
   return <SafeAreaView style={s.root} edges={['top','bottom','left','right']}>
     <StatusBar barStyle="dark-content"/>
-    <View style={s.header}><Text style={s.brand}>LEGENDARY OS</Text><Text style={s.version}>1.2 / VIDA</Text></View>
-    <View style={s.nav}>{(['today','tasks','stats','data'] as const).map(p=><Pressable key={p} accessibilityRole="tab" accessibilityState={{selected:page===p}} style={[s.navItem,page===p&&s.navActive]} onPress={()=>setPage(p)}><Text style={[s.navText,page===p&&s.activeText]}>{p==='today'?'Hoje':p==='tasks'?'Tarefas':p==='stats'?'Evolução':'Dados'}</Text></Pressable>)}</View>
+    <View style={s.header}><Text style={s.brand}>LEGENDARY OS</Text><Text style={s.version}>1.3 / SAÚDE</Text></View>
+    <View style={s.nav}>{(['health','today','tasks','stats','data'] as const).map(p=><Pressable key={p} accessibilityRole="tab" accessibilityState={{selected:page===p}} style={[s.navItem,page===p&&s.navActive]} onPress={()=>setPage(p)}><Text style={[s.navText,page===p&&s.activeText]}>{p==='health'?'Saúde':p==='today'?'Hoje':p==='tasks'?'Tarefas':p==='stats'?'Evolução':'Dados'}</Text></Pressable>)}</View>
     {!ready?<View style={s.center}><Text style={s.muted}>{error||'Carregando…'}</Text>{!!error&&<Pressable onPress={load} style={s.primary}><Text style={s.white}>Tentar novamente</Text></Pressable>}</View>:
     <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-    {page==='today'?<>
+    {page==='health'?<HealthPanel/>:page==='today'?<>
       <Text style={s.eyebrow}>{dateLabel(today)}</Text><Text style={s.heading}>Hoje.</Text>
       <View style={s.summary}><View style={s.summaryRow}><Text style={s.big}>{completed}<Text style={s.bigMuted}>/{habits.length}</Text></Text><Text style={s.percent}>{percent}%</Text></View><Text style={s.muted}>Hábitos concluídos</Text><View style={s.track}><View style={[s.fill,{width:(percent+'%') as `${number}%`}]}/></View></View>
       <View style={s.sectionRow}><Text style={s.section}>Seus hábitos</Text><Pressable disabled={saving} onPress={()=>open()} accessibilityRole="button"><Text style={s.link}>+ Adicionar</Text></Pressable></View>
